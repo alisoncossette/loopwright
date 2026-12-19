@@ -1,0 +1,52 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  go:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.22"
+      - name: gofmt
+        working-directory: envd
+        run: test -z "$(gofmt -l .)"
+      - name: vet
+        working-directory: envd
+        run: go vet ./...
+      - name: test (race detector)
+        working-directory: envd
+        run: go test -race ./...
+
+  python:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python-version: ["3.10", "3.13"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - uses: actions/setup-go@v5   # needed for the Go/Python parity and remote-env tests
+        with:
+          go-version: "1.22"
+      - run: pip install -e ".[dev]"
+      - run: pytest -q
+
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: build envd image
+        run: docker build -t loopwright-envd envd
+      - name: smoke test
+        run: |
+          docker run -d --name envd -p 7070:7070 loopwright-envd
+          for i in $(seq 1 30); do curl -sf localhost:7070/healthz && exit 0; sleep 1; done
+          docker logs envd; exit 1

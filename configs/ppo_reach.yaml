@@ -1,0 +1,23 @@
+run:
+  name: ppo_reach
+  iters: 150
+  seed: 0
+  ckpt_every: 10
+  eval_every: 10
+env:
+  kind: reach
+  envs_per_worker: 32
+rollout:
+  workers: 2
+  tasks_per_iter: 4
+  steps_per_task: 100
+teacher:
+  kind: ik
+  std: 0.1
+model:
+  hidden: [64, 64]
+algo:
+  name: ppo
+  lr: 0.003
+  epochs: 4
+  minibatch: 1024
